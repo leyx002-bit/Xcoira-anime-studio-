@@ -1,5 +1,6 @@
 type CharacterDesign = { name: string; hair: string; hairStyle: string; skin: string; eyes: string; outfit: string; pose: string };
 const KEY = "xcoira.character.v1";
+const LIBRARY_KEY = "xcoira.character.library.v1";
 const defaults: CharacterDesign = { name: "Aiko", hair: "#302344", hairStyle: "long", skin: "#e9b99d", eyes: "#537db8", outfit: "#7658b5", pose: "standing" };
 const esc = (value: string) => value.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 
@@ -30,7 +31,7 @@ export function createCharacterCreator(): HTMLElement {
         <label class="creator-field">Outfit colour<input id="outfit-color" type="color"></label>
         <label class="creator-field">Pose<select id="character-pose"><option value="standing">Standing</option><option value="action">Action stance</option></select></label>
       </div>
-      <div class="creator-actions"><button class="creator-save" id="save-character">Save character</button><button class="creator-reset" id="reset-character">Reset</button></div>
+      <label class="creator-field">Saved characters<select id="saved-characters"><option value="">Choose a saved character</option></select></label><div class="creator-actions"><button class="creator-save" id="save-character">Save character</button><button class="creator-reset" id="reset-character">Reset</button></div><div class="creator-actions"><button class="creator-reset" id="export-character">Export SVG</button></div>
       <p class="creator-note" id="creator-message">Your design is stored locally in this browser.</p>
     </aside>`;
   const get = <T extends HTMLElement>(id: string) => page.querySelector<T>("#" + id)!;
@@ -78,6 +79,43 @@ export function createCharacterCreator(): HTMLElement {
     catch { get<HTMLElement>("creator-message").textContent = "Could not save. Check browser storage settings."; }
   });
   get<HTMLButtonElement>("reset-character").addEventListener("click", () => { design = { ...defaults }; render(); get<HTMLElement>("creator-message").textContent = "Default design restored."; });
+  const refreshLibrary = () => {
+    const select = get<HTMLSelectElement>("saved-characters");
+    let library: CharacterDesign[] = [];
+    try { library = JSON.parse(localStorage.getItem(LIBRARY_KEY) || "[]") as CharacterDesign[]; } catch { library = []; }
+    select.innerHTML = '<option value="">Choose a saved character</option>' + library.map((item, index) => '<option value="' + index + '">' + esc(item.name || "Unnamed character") + '</option>').join("");
+  };
+  get<HTMLButtonElement>("save-character").addEventListener("click", () => {
+    try {
+      const library = JSON.parse(localStorage.getItem(LIBRARY_KEY) || "[]") as CharacterDesign[];
+      const index = library.findIndex(item => item.name.toLowerCase() === design.name.toLowerCase());
+      if (index >= 0) library[index] = { ...design }; else library.push({ ...design });
+      localStorage.setItem(LIBRARY_KEY, JSON.stringify(library));
+      localStorage.setItem(KEY, JSON.stringify(design));
+      get<HTMLElement>("creator-message").textContent = "✓ " + (design.name || "Character") + " saved in your character library.";
+      refreshLibrary();
+    } catch { get<HTMLElement>("creator-message").textContent = "Could not save. Check browser storage settings."; }
+  });
+  get<HTMLSelectElement>("saved-characters").addEventListener("change", event => {
+    const index = Number((event.currentTarget as HTMLSelectElement).value);
+    if (!Number.isInteger(index) || (event.currentTarget as HTMLSelectElement).value === "") return;
+    try {
+      const library = JSON.parse(localStorage.getItem(LIBRARY_KEY) || "[]") as CharacterDesign[];
+      if (library[index]) { design = { ...defaults, ...library[index] }; render(); get<HTMLElement>("creator-message").textContent = "Loaded " + design.name + "."; }
+    } catch { get<HTMLElement>("creator-message").textContent = "Could not read the saved character library."; }
+  });
+  get<HTMLButtonElement>("export-character").addEventListener("click", () => {
+    const svg = get<HTMLElement>("character-art").querySelector("svg");
+    if (!svg) return;
+    const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = (design.name.trim() || "xcoira-character").replace(/[^a-z0-9-_]+/gi, "-") + ".svg";
+    link.click();
+    URL.revokeObjectURL(url);
+  });
+  refreshLibrary();
   render();
   return page;
 }
