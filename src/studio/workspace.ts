@@ -93,7 +93,7 @@ export function createWorkspace(): HTMLElement {
     if (timeLabel) timeLabel.textContent = formatTime(playhead) + " / 00:10.00";
     if (apply && actor && !actor.hidden) {
       const pose = sampleMotion(frames, playhead);
-      if (pose) { actorX = pose.x; actorY = pose.y; actorSize = pose.scale; currentExpression = pose.expression || "neutral"; currentPose = pose.pose || "standing"; if (expressionPicker) expressionPicker.value = currentExpression; if (posePicker) posePicker.value = currentPose; drawActor(); if (actorScale) actorScale.value = String(Math.round(actorSize)); placeActor(); }
+      if (pose) { actorX = pose.x; actorY = pose.y; actorSize = pose.scale; currentExpression = sampleDialogue(dialogue, playhead) ? "talking" : pose.expression || "neutral"; currentPose = pose.pose || "standing"; if (expressionPicker) expressionPicker.value = currentExpression; if (posePicker) posePicker.value = currentPose; drawActor(); if (actorScale) actorScale.value = String(Math.round(actorSize)); placeActor(); }
     }
   };
   const stopPlayback = () => {
@@ -103,8 +103,8 @@ export function createWorkspace(): HTMLElement {
   const tick = (now: number) => {
     if (!playing) return;
     if (lastTick) setPlayhead(playhead + (now - lastTick) / 1000, true);
-    if (activeCharacter && autoBlink?.checked && actor && !actor.hidden) {
-      const blinkNow = (now % 3600) < 145;
+    if (activeCharacter && actor && !actor.hidden) {
+      const blinkNow = !!autoBlink?.checked && (now % 3600) < 145;
       const sampled = sampleMotion(frames, playhead);
       const activeLine = sampleDialogue(dialogue, playhead);
       const baseExpression = activeLine ? "talking" : sampled?.expression || "neutral";
