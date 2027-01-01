@@ -1,5 +1,6 @@
 import { createWorkspace } from "./workspace";
 import { createCharacterCreator } from "../characters/creator";
+import { createAIDirector } from "./ai-director";
 import { loadProject, saveProject } from "../core/project";
 
 const iconPaths: Record<string, string> = {
@@ -20,6 +21,7 @@ export function createStudioShell(): HTMLElement {
       <a class="brand" href="#" aria-label="XCOIRA home"><span class="brand-mark">X</span><span>XCOIRA<small>ANIME STUDIO</small></span></a>
       <div class="workspace-label">WORKSPACE</div>
       <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-item" data-view="director">${icon("spark")}<span>AI Director</span></button>
         <button class="nav-item active" data-view="editor">${icon("studio")}<span>Studio editor</span></button>
         <button class="nav-item" data-view="characters">${icon("people")}<span>Characters</span></button>
         <button class="nav-item" data-view="projects">${icon("folder")}<span>Projects</span></button>
@@ -35,6 +37,7 @@ export function createStudioShell(): HTMLElement {
   const workspace = createWorkspace();
   host.append(workspace);
   const views: Record<string, [string, string]> = {
+    director: ["AI Director", "Describe your idea and build an anime production plan."],
     editor: ["Studio editor", "Build your world, shape your characters, and bring every scene to life."],
     characters: ["Characters", "Design and save original 2D anime characters."],
     projects: ["Projects", "Your local production projects."],
@@ -45,7 +48,7 @@ export function createStudioShell(): HTMLElement {
     const [heading, description] = views[view] ?? views.editor;
     shell.querySelector("h1")!.textContent = heading;
     shell.querySelector(".page-heading p")!.textContent = description;
-    host.replaceChildren(view === "editor" ? workspace : view === "characters" ? createCharacterCreator() : Object.assign(document.createElement("div"), { className: "empty-module", textContent: view === "projects" ? "Project library is coming in the next milestone." : "Workspace settings are coming in the next milestone." }));
+    host.replaceChildren(view === "editor" ? workspace : view === "director" ? createAIDirector() : view === "characters" ? createCharacterCreator() : Object.assign(document.createElement("div"), { className: "empty-module", textContent: view === "projects" ? "Project library is coming in the next milestone." : "Workspace settings are coming in the next milestone." }));
   };
   shell.querySelectorAll<HTMLButtonElement>(".nav-item").forEach(button => button.addEventListener("click", () => showView(button.dataset.view ?? "editor")));
   shell.addEventListener("xcoira-open-characters", () => showView("characters"));
