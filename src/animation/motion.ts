@@ -3,7 +3,7 @@ export interface MotionKeyframe {
   x: number;
   y: number;
   scale: number;
-  expression?: "neutral" | "happy" | "sad" | "angry" | "surprised" | "blink";
+  expression?: "neutral" | "happy" | "sad" | "angry" | "surprised" | "blink" | "talking";
   pose?: "standing" | "action" | "running" | "jumping";
 }
 
