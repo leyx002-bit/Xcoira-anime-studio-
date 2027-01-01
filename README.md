@@ -40,3 +40,8 @@ Playback includes an optional automatic blink toggle, enabled by default. When e
 ### Timed dialogue cues
 
 The timeline now supports short dialogue cues for the selected character. Add a line at the current playhead; the cue is previewed with the talking mouth pose for its two-second duration, can be selected from its timeline marker, and can be removed from the cue list. Dialogue cues are saved in browser-local storage per character. This is a timing and mouth-pose preview only: there is no generated voice, audio recording, phoneme analysis, or automatic audio lip-sync yet.
+
+
+### Reusable animation library
+
+The editor includes reusable built-in motion clips for idle movement, walking, running, jumping, celebrating, and a battle-ready stance. Choose a clip and apply it at the timeline playhead for the selected character. Custom animations can be saved by name from a character's motion keyframes and reused with other saved characters in the same browser. Custom clips are stored locally in browser storage. These presets currently use the studio's illustrated body-pose variants and interpolated position, scale, and expression keyframes; full skeletal rigging and deformable joints are still future work.
