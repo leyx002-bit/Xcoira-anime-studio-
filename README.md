@@ -35,3 +35,8 @@ A selectable talking mouth pose is available in the facial-expression controls a
 ### Automatic blinking
 
 Playback includes an optional automatic blink toggle, enabled by default. When enabled, the character briefly closes their eyes at regular intervals while the authored facial-expression keyframes continue to control the rest of the performance. This is a simple procedural blink preview, not eye-rig deformation.
+
+
+### Timed dialogue cues
+
+The timeline now supports short dialogue cues for the selected character. Add a line at the current playhead; the cue is previewed with the talking mouth pose for its two-second duration, can be selected from its timeline marker, and can be removed from the cue list. Dialogue cues are saved in browser-local storage per character. This is a timing and mouth-pose preview only: there is no generated voice, audio recording, phoneme analysis, or automatic audio lip-sync yet.
