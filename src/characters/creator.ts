@@ -92,6 +92,7 @@ export function createCharacterCreator(): HTMLElement {
       if (index >= 0) library[index] = { ...design }; else library.push({ ...design });
       localStorage.setItem(LIBRARY_KEY, JSON.stringify(library));
       localStorage.setItem(KEY, JSON.stringify(design));
+      window.dispatchEvent(new CustomEvent("xcoira-character-library-updated"));
       get<HTMLElement>("creator-message").textContent = "✓ " + (design.name || "Character") + " saved in your character library.";
       refreshLibrary();
     } catch { get<HTMLElement>("creator-message").textContent = "Could not save. Check browser storage settings."; }
