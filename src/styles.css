@@ -36,3 +36,12 @@
 .dialogue-item span{overflow-wrap:anywhere}
 .dialogue-item button{padding:3px 6px;border:0;border-radius:4px;background:#263b4a;color:#a8c4bb;font-size:8px}
 @media(max-width:680px){.dialogue-editor{flex-wrap:wrap;padding:9px}.dialogue-editor input{flex-basis:55%}.dialogue-editor #dialogue-status{width:100%;white-space:normal}}
+
+
+/* Reusable animation clip library */
+.animation-library-status{margin:7px 0 12px;color:#8491ad;font-size:9px;line-height:1.5}
+#animation-library,#animation-name{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #303b55;border-radius:7px;background:#0c1425;color:#e5eafa;font-size:10px}
+.inspector-content #animation-name{margin-top:7px}
+#apply-animation,#save-animation{width:100%;margin:8px 0 0}
+#animation-library{accent-color:#a995ff}
+@media(max-width:680px){.animation-library-status{font-size:10px}.inspector-content #animation-name{font-size:12px}}
