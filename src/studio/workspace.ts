@@ -2,6 +2,7 @@ import { renderBackground, type BackgroundPreset } from "../scene/background";
 import { renderSceneCharacter, type BodyPose, type FacialExpression, type SceneCharacter } from "../scene/actor";
 import { sampleMotion, type MotionKeyframe } from "../animation/motion";
 import { normalizeDialogue, sampleDialogue, type DialogueCue } from "../animation/dialogue";
+import { loadAnimationLibrary, saveAnimationClip, type AnimationClip } from "../animation/library";
 
 const DURATION = 10;
 
@@ -15,7 +16,8 @@ export function createWorkspace(): HTMLElement {
       <div class="canvas-footer"><span><i></i> Scene workspace</span><span>2.5D environment · 16:9</span></div>
     </section>
     <aside class="inspector"><div class="inspector-tabs"><button class="selected">Scene</button><button>Layers</button></div><div class="inspector-content">
-      <div class="inspector-heading">Scene properties</div><label>Scene name<input value="Opening scene" aria-label="Scene name"></label><label>Environment<select id="background-preset" aria-label="Choose scene environment"><option value="kingdom">Magical kingdom</option><option value="house">House exterior</option><option value="school">School</option><option value="park">Park</option><option value="beach">Beach</option><option value="market">Market</option><option value="night">Night village</option><option value="inside">House interior</option><option value="classroom">Classroom</option></select></label><div class="section-rule"></div><div class="inspector-heading">Cast & placement</div><label>Saved character<select id="scene-character"><option value="">Select from character library</option></select></label><label>Character scale<input id="actor-scale" type="range" min="50" max="150" value="100" aria-label="Character scale"></label><label>Body pose<select id="actor-pose"><option value="standing">Standing</option><option value="action">Action stance</option><option value="running">Running</option><option value="jumping">Jumping</option></select></label><label>Facial expression<select id="actor-expression"><option value="neutral">Neutral</option><option value="happy">Happy</option><option value="sad">Sad</option><option value="angry">Angry</option><option value="surprised">Surprised</option><option value="blink">Blink</option><option value="talking">Talking</option></select></label><label class="auto-blink-control"><input id="auto-blink" type="checkbox" checked> Automatic blinking during playback</label><button class="quick-action" id="actor-center"><span>◎</span><div><strong>Centre character</strong><small>Reset character placement</small></div></button><div class="section-rule"></div><div class="inspector-heading">Camera depth</div><label>Parallax strength<input id="camera-depth" type="range" min="0" max="100" value="55" aria-label="Parallax strength"></label><button class="quick-action" id="camera-reset"><span>◎</span><div><strong>Reset camera</strong><small>Return to the centre view</small></div></button>
+      <div class="inspector-heading">Scene properties</div><label>Scene name<input value="Opening scene" aria-label="Scene name"></label><label>Environment<select id="background-preset" aria-label="Choose scene environment"><option value="kingdom">Magical kingdom</option><option value="house">House exterior</option><option value="school">School</option><option value="park">Park</option><option value="beach">Beach</option><option value="market">Market</option><option value="night">Night village</option><option value="inside">House interior</option><option value="classroom">Classroom</option></select></label><div class="section-rule"></div><div class="inspector-heading">Cast & placement</div><label>Saved character<select id="scene-character"><option value="">Select from character library</option></select></label><label>Character scale<input id="actor-scale" type="range" min="50" max="150" value="100" aria-label="Character scale"></label><label>Body pose<select id="actor-pose"><option value="standing">Standing</option><option value="action">Action stance</option><option value="running">Running</option><option value="jumping">Jumping</option></select></label><label>Facial expression<select id="actor-expression"><option value="neutral">Neutral</option><option value="happy">Happy</option><option value="sad">Sad</option><option value="angry">Angry</option><option value="surprised">Surprised</option><option value="blink">Blink</option><option value="talking">Talking</option></select></label><label class="auto-blink-control"><input id="auto-blink" type="checkbox" checked> Automatic blinking during playback</label>
+      <div class="section-rule"></div><div class="inspector-heading">Animation library</div><label>Reusable motion<select id="animation-library"><option value="idle">Idle / breathing</option></select></label><button class="quick-action" id="apply-animation"><span>▶</span><div><strong>Apply animation</strong><small>Add this motion at the playhead</small></div></button><label>Save current motion<input id="animation-name" maxlength="32" placeholder="Name this animation"></label><button class="quick-action" id="save-animation"><span>＋</span><div><strong>Save to animation library</strong><small>Reuse this motion on other characters</small></div></button><p class="animation-library-status" id="animation-library-status">Built-in motions are ready to use.</p><button class="quick-action" id="actor-center"><span>◎</span><div><strong>Centre character</strong><small>Reset character placement</small></div></button><div class="section-rule"></div><div class="inspector-heading">Camera depth</div><label>Parallax strength<input id="camera-depth" type="range" min="0" max="100" value="55" aria-label="Parallax strength"></label><button class="quick-action" id="camera-reset"><span>◎</span><div><strong>Reset camera</strong><small>Return to the centre view</small></div></button>
       <div class="section-rule"></div><div class="inspector-heading">Quick start</div>
       <button class="quick-action" data-action="character"><span>＋</span><div><strong>Add character</strong><small>Create an anime character</small></div></button>
       <button class="quick-action" data-action="background"><span>▧</span><div><strong>Background depth</strong><small>Choose a layered environment</small></div></button>
@@ -41,6 +43,9 @@ export function createWorkspace(): HTMLElement {
   const expressionPicker = workspace.querySelector<HTMLSelectElement>("#actor-expression");
   const posePicker = workspace.querySelector<HTMLSelectElement>("#actor-pose");
   const autoBlink = workspace.querySelector<HTMLInputElement>("#auto-blink");
+  const animationPicker = workspace.querySelector<HTMLSelectElement>("#animation-library");
+  const animationName = workspace.querySelector<HTMLInputElement>("#animation-name");
+  const animationStatus = workspace.querySelector<HTMLElement>("#animation-library-status");
   const scrubber = workspace.querySelector<HTMLInputElement>("#timeline-scrubber");
   const timeLabel = workspace.querySelector<HTMLElement>("#timeline-time");
   const keyframeTrack = workspace.querySelector<HTMLElement>("#keyframe-track");
@@ -227,6 +232,42 @@ export function createWorkspace(): HTMLElement {
     if (playhead >= DURATION) setPlayhead(0);
     playing = true; lastTick = 0; playButton.textContent = "Ⅱ"; playButton.setAttribute("aria-label", "Pause timeline");
     animationId = requestAnimationFrame(tick);
+  });
+  const refreshAnimationLibrary = () => {
+    if (!animationPicker) return;
+    const clips = loadAnimationLibrary();
+    animationPicker.innerHTML = clips.map(clip => '<option value="' + clip.id.replace(/[^a-z0-9-]/gi, '') + '">' + (clip.custom ? '★ ' : '') + clip.name.replace(/[&<>"']/g, '') + '</option>').join('');
+  };
+  refreshAnimationLibrary();
+  workspace.querySelector<HTMLButtonElement>("#apply-animation")?.addEventListener("click", () => {
+    if (!activeCharacter) { window.alert("Choose a saved character before applying an animation."); return; }
+    const clip = loadAnimationLibrary().find(item => item.id === animationPicker?.value);
+    if (!clip || !clip.frames.length) return;
+    const start = playhead;
+    const first = clip.frames[0];
+    const end = Math.min(DURATION, start + clip.duration);
+    const baseX = actorX, baseY = actorY, baseScale = actorSize;
+    const retained = frames.filter(frame => frame.time < start - .001 || frame.time > end + .001);
+    const inserted = clip.frames.map(frame => ({
+      time: Math.min(DURATION, start + frame.time),
+      x: Math.max(5, Math.min(95, baseX + frame.x - first.x)),
+      y: Math.max(12, Math.min(92, baseY + frame.y - first.y)),
+      scale: Math.max(50, Math.min(150, baseScale * frame.scale / (first.scale || 100))),
+      expression: frame.expression || "neutral",
+      pose: frame.pose || "standing"
+    }));
+    frames = [...retained, ...inserted].sort((a, b) => a.time - b.time);
+    persistMotion(); renderKeyframes(); setPlayhead(start);
+    if (animationStatus) animationStatus.textContent = "Applied " + clip.name + " to " + activeCharacter.name + ".";
+  });
+  workspace.querySelector<HTMLButtonElement>("#save-animation")?.addEventListener("click", () => {
+    if (!activeCharacter) { window.alert("Choose a saved character before saving an animation."); return; }
+    const clip = saveAnimationClip(animationName?.value || "", frames);
+    if (!clip) { if (animationStatus) animationStatus.textContent = "Enter a name and create at least two motion keyframes first."; return; }
+    refreshAnimationLibrary();
+    if (animationPicker) animationPicker.value = clip.id;
+    if (animationName) animationName.value = "";
+    if (animationStatus) animationStatus.textContent = "Saved " + clip.name + " to your reusable animation library.";
   });
   loadCharacterLibrary();
   const applyBackground = (preset: BackgroundPreset) => {
