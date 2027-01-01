@@ -49,4 +49,4 @@ The editor includes reusable built-in motion clips for idle movement, walking, r
 
 ### Character limb rig controls
 
-The scene character renderer now exposes four independently adjustable limb pivots: left arm, right arm, left leg, and right leg. Each joint control can be adjusted in the inspector and stored in motion keyframes; playback interpolates the joint angles between keys. The rig is an early pivot-based 2D cutout system: it rotates illustrated limb groups around fixed joints. It does not yet provide bone-weight deformation, elbow/knee sub-joints, IK, mesh warping, or a full model-sheet rig editor.
+The scene character renderer now exposes eight independently adjustable pivots: left and right shoulders, elbows, hips, and knees. Each joint control can be adjusted in the inspector and stored in motion keyframes; playback interpolates the joint angles between keys. Upper and lower limb segments rotate around fixed pivots in a 2D cutout rig. It does not yet provide bone-weight deformation, inverse kinematics (IK), mesh warping, hand-pose controls, or a full model-sheet rig editor.
