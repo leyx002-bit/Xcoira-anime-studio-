@@ -21,3 +21,6 @@
 .motion-key:hover{background:#fff;transform:translate(-50%,-50%) rotate(45deg) scale(1.25)}
 .timeline-panel{min-height:190px}
 @media(max-width:680px){.timeline-scrub{padding:8px}.keyframe-add{min-width:82px;font-size:9px}.timeline-panel{min-height:190px}}
+
+/* Automatic blink playback control */
+.inspector-content .auto-blink-control{display:flex;align-items:center;gap:9px;margin:12px 0;padding:10px;border:1px solid #27334d;border-radius:7px;background:#141e33;color:#aeb9d0;font-size:9px;line-height:1.4}.inspector-content .auto-blink-control input{display:inline-block;width:14px;height:14px;flex:0 0 14px;margin:0;accent-color:#9b8aff}
