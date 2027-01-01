@@ -1,5 +1,5 @@
 import { renderBackground, type BackgroundPreset } from "../scene/background";
-import { renderSceneCharacter, type BodyPose, type FacialExpression, type SceneCharacter } from "../scene/actor";
+import { renderSceneCharacter, type BodyPose, type FacialExpression, type SceneCharacter, type RigPose, DEFAULT_RIG } from "../scene/actor";
 import { sampleMotion, type MotionKeyframe } from "../animation/motion";
 import { normalizeDialogue, sampleDialogue, type DialogueCue } from "../animation/dialogue";
 import { loadAnimationLibrary, saveAnimationClip, type AnimationClip } from "../animation/library";
@@ -16,7 +16,7 @@ export function createWorkspace(): HTMLElement {
       <div class="canvas-footer"><span><i></i> Scene workspace</span><span>2.5D environment · 16:9</span></div>
     </section>
     <aside class="inspector"><div class="inspector-tabs"><button class="selected">Scene</button><button>Layers</button></div><div class="inspector-content">
-      <div class="inspector-heading">Scene properties</div><label>Scene name<input value="Opening scene" aria-label="Scene name"></label><label>Environment<select id="background-preset" aria-label="Choose scene environment"><option value="kingdom">Magical kingdom</option><option value="house">House exterior</option><option value="school">School</option><option value="park">Park</option><option value="beach">Beach</option><option value="market">Market</option><option value="night">Night village</option><option value="inside">House interior</option><option value="classroom">Classroom</option></select></label><div class="section-rule"></div><div class="inspector-heading">Cast & placement</div><label>Saved character<select id="scene-character"><option value="">Select from character library</option></select></label><label>Character scale<input id="actor-scale" type="range" min="50" max="150" value="100" aria-label="Character scale"></label><label>Body pose<select id="actor-pose"><option value="standing">Standing</option><option value="action">Action stance</option><option value="running">Running</option><option value="jumping">Jumping</option></select></label><label>Facial expression<select id="actor-expression"><option value="neutral">Neutral</option><option value="happy">Happy</option><option value="sad">Sad</option><option value="angry">Angry</option><option value="surprised">Surprised</option><option value="blink">Blink</option><option value="talking">Talking</option></select></label><label class="auto-blink-control"><input id="auto-blink" type="checkbox" checked> Automatic blinking during playback</label>
+      <div class="inspector-heading">Scene properties</div><label>Scene name<input value="Opening scene" aria-label="Scene name"></label><label>Environment<select id="background-preset" aria-label="Choose scene environment"><option value="kingdom">Magical kingdom</option><option value="house">House exterior</option><option value="school">School</option><option value="park">Park</option><option value="beach">Beach</option><option value="market">Market</option><option value="night">Night village</option><option value="inside">House interior</option><option value="classroom">Classroom</option></select></label><div class="section-rule"></div><div class="inspector-heading">Cast & placement</div><label>Saved character<select id="scene-character"><option value="">Select from character library</option></select></label><label>Character scale<input id="actor-scale" type="range" min="50" max="150" value="100" aria-label="Character scale"></label><label>Body pose<select id="actor-pose"><option value="standing">Standing</option><option value="action">Action stance</option><option value="running">Running</option><option value="jumping">Jumping</option></select></label><div class="rig-control-panel"><div class="inspector-heading">Character rig · limb controls</div><label>Left arm<input class="rig-slider" data-rig="leftArm" type="range" min="-80" max="80" value="0"></label><label>Right arm<input class="rig-slider" data-rig="rightArm" type="range" min="-80" max="80" value="0"></label><label>Left leg<input class="rig-slider" data-rig="leftLeg" type="range" min="-60" max="60" value="0"></label><label>Right leg<input class="rig-slider" data-rig="rightLeg" type="range" min="-60" max="60" value="0"></label><button class="quick-action" id="reset-rig"><span>↺</span><div><strong>Reset limb rig</strong><small>Return all joints to neutral</small></div></button></div><label>Facial expression<select id="actor-expression"><option value="neutral">Neutral</option><option value="happy">Happy</option><option value="sad">Sad</option><option value="angry">Angry</option><option value="surprised">Surprised</option><option value="blink">Blink</option><option value="talking">Talking</option></select></label><label class="auto-blink-control"><input id="auto-blink" type="checkbox" checked> Automatic blinking during playback</label>
       <div class="section-rule"></div><div class="inspector-heading">Animation library</div><label>Reusable motion<select id="animation-library"><option value="idle">Idle / breathing</option></select></label><button class="quick-action" id="apply-animation"><span>▶</span><div><strong>Apply animation</strong><small>Add this motion at the playhead</small></div></button><label>Save current motion<input id="animation-name" maxlength="32" placeholder="Name this animation"></label><button class="quick-action" id="save-animation"><span>＋</span><div><strong>Save to animation library</strong><small>Reuse this motion on other characters</small></div></button><p class="animation-library-status" id="animation-library-status">Built-in motions are ready to use.</p><button class="quick-action" id="actor-center"><span>◎</span><div><strong>Centre character</strong><small>Reset character placement</small></div></button><div class="section-rule"></div><div class="inspector-heading">Camera depth</div><label>Parallax strength<input id="camera-depth" type="range" min="0" max="100" value="55" aria-label="Parallax strength"></label><button class="quick-action" id="camera-reset"><span>◎</span><div><strong>Reset camera</strong><small>Return to the centre view</small></div></button>
       <div class="section-rule"></div><div class="inspector-heading">Quick start</div>
       <button class="quick-action" data-action="character"><span>＋</span><div><strong>Add character</strong><small>Create an anime character</small></div></button>
@@ -43,6 +43,8 @@ export function createWorkspace(): HTMLElement {
   const expressionPicker = workspace.querySelector<HTMLSelectElement>("#actor-expression");
   const posePicker = workspace.querySelector<HTMLSelectElement>("#actor-pose");
   const autoBlink = workspace.querySelector<HTMLInputElement>("#auto-blink");
+  const rigSliders = [...workspace.querySelectorAll<HTMLInputElement>(".rig-slider")];
+  let currentRig: RigPose = { ...DEFAULT_RIG };
   const animationPicker = workspace.querySelector<HTMLSelectElement>("#animation-library");
   const animationName = workspace.querySelector<HTMLInputElement>("#animation-name");
   const animationStatus = workspace.querySelector<HTMLElement>("#animation-library-status");
@@ -65,7 +67,7 @@ export function createWorkspace(): HTMLElement {
     if (dialogueTrack) { dialogueTrack.querySelectorAll(".dialogue-key").forEach(node => node.remove()); dialogueTrack.querySelector(".track-placeholder")?.remove(); dialogue.forEach((cue, index) => { const marker=document.createElement("button"); marker.type="button"; marker.className="dialogue-key"; marker.style.left=(cue.start/DURATION*100)+"%"; marker.style.width=Math.max(2,(cue.end-cue.start)/DURATION*100)+"%"; marker.title=cue.start.toFixed(2)+"s–"+cue.end.toFixed(2)+"s: "+cue.text; marker.setAttribute("aria-label","Dialogue cue "+(index+1)); marker.addEventListener("click",()=>setPlayhead(cue.start,true)); dialogueTrack.append(marker); }); if (!dialogue.length) dialogueTrack.innerHTML='<span class="track-placeholder">Timed dialogue cues appear here</span>'; }
     if (dialogueList) { dialogueList.innerHTML=""; dialogue.forEach((cue,index)=>{ const item=document.createElement("div"); item.className="dialogue-item"; const copy=document.createElement("span"); copy.textContent=cue.start.toFixed(2)+"s · "+cue.text; const remove=document.createElement("button"); remove.type="button"; remove.textContent="Remove"; remove.addEventListener("click",()=>{dialogue.splice(index,1);persistMotion();renderDialogue();}); item.append(copy,remove); dialogueList.append(item); }); }
   };
-  const drawActor = () => { if (actor && activeCharacter) actor.innerHTML = renderSceneCharacter(activeCharacter, currentExpression, currentPose); };
+  const drawActor = () => { if (actor && activeCharacter) actor.innerHTML = renderSceneCharacter(activeCharacter, currentExpression, currentPose, currentRig); };
   let playhead = 0, playing = false, animationId = 0, lastTick = 0;
   const hint = workspace.querySelector<HTMLElement>(".canvas-hint");
   const depthControl = workspace.querySelector<HTMLInputElement>("#camera-depth");
@@ -98,7 +100,7 @@ export function createWorkspace(): HTMLElement {
     if (timeLabel) timeLabel.textContent = formatTime(playhead) + " / 00:10.00";
     if (apply && actor && !actor.hidden) {
       const pose = sampleMotion(frames, playhead);
-      if (pose) { actorX = pose.x; actorY = pose.y; actorSize = pose.scale; currentExpression = sampleDialogue(dialogue, playhead) ? "talking" : pose.expression || "neutral"; currentPose = pose.pose || "standing"; if (expressionPicker) expressionPicker.value = currentExpression; if (posePicker) posePicker.value = currentPose; drawActor(); if (actorScale) actorScale.value = String(Math.round(actorSize)); placeActor(); }
+      if (pose) { actorX = pose.x; actorY = pose.y; actorSize = pose.scale; currentExpression = sampleDialogue(dialogue, playhead) ? "talking" : pose.expression || "neutral"; currentPose = pose.pose || "standing"; currentRig = { ...DEFAULT_RIG, ...(pose.rig || {}) }; rigSliders.forEach(input => { input.value = String(currentRig[input.dataset.rig as keyof RigPose] ?? 0); }); if (expressionPicker) expressionPicker.value = currentExpression; if (posePicker) posePicker.value = currentPose; drawActor(); if (actorScale) actorScale.value = String(Math.round(actorSize)); placeActor(); }
     }
   };
   const stopPlayback = () => {
@@ -156,7 +158,7 @@ export function createWorkspace(): HTMLElement {
     stopPlayback();
     if (!character || !actor) { if (actor) actor.hidden = true; activeCharacter = null; activeCharacterName = ""; frames = []; dialogue = []; renderKeyframes(); renderDialogue(); return; }
     activeCharacter = character;
-    currentExpression = "neutral"; currentPose = "standing"; if (expressionPicker) expressionPicker.value = currentExpression; if (posePicker) posePicker.value = currentPose;
+    currentExpression = "neutral"; currentPose = "standing"; currentRig = { ...DEFAULT_RIG }; rigSliders.forEach(input => input.value = "0"); if (expressionPicker) expressionPicker.value = currentExpression; if (posePicker) posePicker.value = currentPose;
     drawActor(); actor.hidden = false;
     activeCharacterName = character.name || "character";
     actorX = 50; actorY = 57; actorSize = 100; if (actorScale) actorScale.value = "100";
@@ -174,7 +176,7 @@ export function createWorkspace(): HTMLElement {
     drawActor();
     if (!activeCharacter) return;
     const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
-    const next: MotionKeyframe = { time: playhead, x: actorX, y: actorY, scale: actorSize, expression: currentExpression, pose: currentPose };
+    const next: MotionKeyframe = { time: playhead, x: actorX, y: actorY, scale: actorSize, expression: currentExpression, pose: currentPose, rig: { ...currentRig } };
     if (existing >= 0) frames[existing] = next; else frames.push(next);
     frames.sort((a,b) => a.time - b.time); persistMotion(); renderKeyframes();
   });
@@ -183,7 +185,26 @@ export function createWorkspace(): HTMLElement {
     drawActor();
     if (!activeCharacter) return;
     const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
-    const next: MotionKeyframe = { time: playhead, x: actorX, y: actorY, scale: actorSize, expression: currentExpression, pose: currentPose };
+    const next: MotionKeyframe = { time: playhead, x: actorX, y: actorY, scale: actorSize, expression: currentExpression, pose: currentPose, rig: { ...currentRig } };
+    if (existing >= 0) frames[existing] = next; else frames.push(next);
+    frames.sort((a,b) => a.time - b.time); persistMotion(); renderKeyframes();
+  });
+  rigSliders.forEach(input => input.addEventListener("input", () => {
+    const joint = input.dataset.rig as keyof RigPose;
+    if (!joint) return;
+    currentRig = { ...currentRig, [joint]: Number(input.value) };
+    drawActor();
+    if (!activeCharacter) return;
+    const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
+    const next: MotionKeyframe = { time: playhead, x: actorX, y: actorY, scale: actorSize, expression: currentExpression, pose: currentPose, rig: { ...currentRig } };
+    if (existing >= 0) frames[existing] = next; else frames.push(next);
+    frames.sort((a,b) => a.time - b.time); persistMotion(); renderKeyframes();
+  }));
+  workspace.querySelector<HTMLButtonElement>("#reset-rig")?.addEventListener("click", () => {
+    currentRig = { ...DEFAULT_RIG }; rigSliders.forEach(input => input.value = "0"); drawActor();
+    if (!activeCharacter) return;
+    const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
+    const next: MotionKeyframe = { time: playhead, x: actorX, y: actorY, scale: actorSize, expression: currentExpression, pose: currentPose, rig: { ...currentRig } };
     if (existing >= 0) frames[existing] = next; else frames.push(next);
     frames.sort((a,b) => a.time - b.time); persistMotion(); renderKeyframes();
   });
