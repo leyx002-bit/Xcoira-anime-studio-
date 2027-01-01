@@ -1,4 +1,5 @@
 import { createWorkspace } from "./workspace";
+import { createCharacterCreator } from "../characters/creator";
 import { loadProject, saveProject } from "../core/project";
 
 const iconPaths: Record<string, string> = {
@@ -30,21 +31,24 @@ export function createStudioShell(): HTMLElement {
       <div class="page-heading"><div><div class="eyebrow">YOUR CREATIVE SPACE</div><h1>Studio editor</h1><p>Build your world, shape your characters, and bring every scene to life.</p></div><div class="heading-chip">${icon("spark")} 2D ANIMATION WORKSPACE</div></div>
       <div class="workspace-host"></div>
     </section>`;
-  shell.querySelector<HTMLElement>(".workspace-host")?.append(createWorkspace());
+  const host = shell.querySelector<HTMLElement>(".workspace-host")!;
+  const workspace = createWorkspace();
+  host.append(workspace);
   const views: Record<string, [string, string]> = {
     editor: ["Studio editor", "Build your world, shape your characters, and bring every scene to life."],
-    characters: ["Characters", "Your character library is the next module on the XCOIRA roadmap."],
-    projects: ["Projects", "Project management and reusable production files are coming next."],
+    characters: ["Characters", "Design and save original 2D anime characters."],
+    projects: ["Projects", "Your local production projects."],
     settings: ["Settings", "Workspace preferences will be available in a future milestone."]
   };
-  shell.querySelectorAll<HTMLButtonElement>(".nav-item").forEach(button => button.addEventListener("click", () => {
-    shell.querySelectorAll(".nav-item").forEach(item => item.classList.remove("active"));
-    button.classList.add("active");
-    const [heading, description] = views[button.dataset.view ?? "editor"];
+  const showView = (view: string) => {
+    shell.querySelectorAll(".nav-item").forEach(item => item.classList.toggle("active", (item as HTMLButtonElement).dataset.view === view));
+    const [heading, description] = views[view] ?? views.editor;
     shell.querySelector("h1")!.textContent = heading;
     shell.querySelector(".page-heading p")!.textContent = description;
-    shell.querySelector<HTMLElement>(".workspace-host")!.hidden = button.dataset.view !== "editor";
-  }));
+    host.replaceChildren(view === "editor" ? workspace : view === "characters" ? createCharacterCreator() : Object.assign(document.createElement("div"), { className: "empty-module", textContent: view === "projects" ? "Project library is coming in the next milestone." : "Workspace settings are coming in the next milestone." }));
+  };
+  shell.querySelectorAll<HTMLButtonElement>(".nav-item").forEach(button => button.addEventListener("click", () => showView(button.dataset.view ?? "editor")));
+  shell.addEventListener("xcoira-open-characters", () => showView("characters"));
   shell.querySelector<HTMLButtonElement>("#save-project")?.addEventListener("click", () => {
     try {
       saveProject(project);
