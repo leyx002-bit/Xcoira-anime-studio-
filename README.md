@@ -30,3 +30,8 @@ Character motion keyframes now include four editable body poses: standing, actio
 ### Dialogue mouth pose
 
 A selectable talking mouth pose is available in the facial-expression controls and can be stored in motion keyframes. It provides a simple open-mouth dialogue pose; timed phoneme lip-sync and audio-driven mouth animation are not implemented yet.
+
+
+### Automatic blinking
+
+Playback includes an optional automatic blink toggle, enabled by default. When enabled, the character briefly closes their eyes at regular intervals while the authored facial-expression keyframes continue to control the rest of the performance. This is a simple procedural blink preview, not eye-rig deformation.
