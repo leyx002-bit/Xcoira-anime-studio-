@@ -1,6 +1,7 @@
 import { renderBackground, type BackgroundPreset } from "../scene/background";
 import { renderSceneCharacter, type BodyPose, type FacialExpression, type SceneCharacter } from "../scene/actor";
 import { sampleMotion, type MotionKeyframe } from "../animation/motion";
+import { normalizeDialogue, sampleDialogue, type DialogueCue } from "../animation/dialogue";
 
 const DURATION = 10;
 
@@ -25,7 +26,9 @@ export function createWorkspace(): HTMLElement {
       <div class="track-label">SCENE TRACKS · CHARACTER MOTION</div><div class="track-ruler"><span>0s</span><span>2s</span><span>4s</span><span>6s</span><span>8s</span><span>10s</span></div>
       <div class="track-row"><span class="track-name">Background</span><div class="track-empty"><span class="track-placeholder">Environment layer</span></div></div>
       <div class="track-row"><span class="track-name">Character</span><div class="track-empty" id="keyframe-track"><span class="track-placeholder">Select a character to animate</span></div></div>
-      <div class="track-row"><span class="track-name">Camera</span><div class="track-empty"></div></div>
+      <div class="track-row"><span class="track-name">Dialogue</span><div class="track-empty" id="dialogue-track"><span class="track-placeholder">Timed dialogue cues appear here</span></div></div>
+      <div class="dialogue-editor"><input id="dialogue-text" maxlength="240" placeholder="Type a dialogue line…" aria-label="Dialogue text"><button class="tool-button" id="add-dialogue">＋ Add line</button><span id="dialogue-status">Cue starts at the playhead · 2 seconds</span></div>
+      <div class="dialogue-list" id="dialogue-list" aria-live="polite"></div>
     </section>`;
   let zoom = 100;
   const zoomValue = workspace.querySelector<HTMLElement>(".zoom-value");
@@ -41,6 +44,10 @@ export function createWorkspace(): HTMLElement {
   const scrubber = workspace.querySelector<HTMLInputElement>("#timeline-scrubber");
   const timeLabel = workspace.querySelector<HTMLElement>("#timeline-time");
   const keyframeTrack = workspace.querySelector<HTMLElement>("#keyframe-track");
+  const dialogueTrack = workspace.querySelector<HTMLElement>("#dialogue-track");
+  const dialogueInput = workspace.querySelector<HTMLInputElement>("#dialogue-text");
+  const dialogueList = workspace.querySelector<HTMLElement>("#dialogue-list");
+  let dialogue: DialogueCue[] = [];
   const playButton = workspace.querySelector<HTMLButtonElement>("#play-timeline");
   let actorX = 50, actorY = 57, actorSize = 100, draggingActor = false;
   let activeCharacter: SceneCharacter | null = null;
@@ -48,7 +55,11 @@ export function createWorkspace(): HTMLElement {
   let currentPose: BodyPose = "standing";
   let frames: MotionKeyframe[] = [];
   let activeCharacterName = "";
-  const persistMotion = () => { if (!activeCharacterName) return; try { localStorage.setItem("xcoira.motion." + activeCharacterName.toLowerCase(), JSON.stringify(frames)); } catch { /* Keep editing even when storage is full. */ } };
+  const persistMotion = () => { if (!activeCharacterName) return; try { localStorage.setItem("xcoira.motion." + activeCharacterName.toLowerCase(), JSON.stringify(frames)); localStorage.setItem("xcoira.dialogue." + activeCharacterName.toLowerCase(), JSON.stringify(dialogue)); } catch { /* Keep editing even when storage is full. */ } };
+  const renderDialogue = () => {
+    if (dialogueTrack) { dialogueTrack.querySelectorAll(".dialogue-key").forEach(node => node.remove()); dialogueTrack.querySelector(".track-placeholder")?.remove(); dialogue.forEach((cue, index) => { const marker=document.createElement("button"); marker.type="button"; marker.className="dialogue-key"; marker.style.left=(cue.start/DURATION*100)+"%"; marker.style.width=Math.max(2,(cue.end-cue.start)/DURATION*100)+"%"; marker.title=cue.start.toFixed(2)+"s–"+cue.end.toFixed(2)+"s: "+cue.text; marker.setAttribute("aria-label","Dialogue cue "+(index+1)); marker.addEventListener("click",()=>setPlayhead(cue.start,true)); dialogueTrack.append(marker); }); if (!dialogue.length) dialogueTrack.innerHTML='<span class="track-placeholder">Timed dialogue cues appear here</span>'; }
+    if (dialogueList) { dialogueList.innerHTML=""; dialogue.forEach((cue,index)=>{ const item=document.createElement("div"); item.className="dialogue-item"; const copy=document.createElement("span"); copy.textContent=cue.start.toFixed(2)+"s · "+cue.text; const remove=document.createElement("button"); remove.type="button"; remove.textContent="Remove"; remove.addEventListener("click",()=>{dialogue.splice(index,1);persistMotion();renderDialogue();}); item.append(copy,remove); dialogueList.append(item); }); }
+  };
   const drawActor = () => { if (actor && activeCharacter) actor.innerHTML = renderSceneCharacter(activeCharacter, currentExpression, currentPose); };
   let playhead = 0, playing = false, animationId = 0, lastTick = 0;
   const hint = workspace.querySelector<HTMLElement>(".canvas-hint");
@@ -95,8 +106,9 @@ export function createWorkspace(): HTMLElement {
     if (activeCharacter && autoBlink?.checked && actor && !actor.hidden) {
       const blinkNow = (now % 3600) < 145;
       const sampled = sampleMotion(frames, playhead);
-      const baseExpression = sampled?.expression || "neutral";
-      const nextExpression = blinkNow ? "blink" : baseExpression;
+      const activeLine = sampleDialogue(dialogue, playhead);
+      const baseExpression = activeLine ? "talking" : sampled?.expression || "neutral";
+      const nextExpression = blinkNow && !activeLine ? "blink" : baseExpression;
       if (currentExpression !== nextExpression) { currentExpression = nextExpression; drawActor(); }
     }
     lastTick = now;
@@ -137,13 +149,15 @@ export function createWorkspace(): HTMLElement {
     try { library = JSON.parse(actorPicker.dataset.library || "[]") as SceneCharacter[]; } catch { library = []; }
     const character = library[Number(actorPicker.value)];
     stopPlayback();
-    if (!character || !actor) { if (actor) actor.hidden = true; activeCharacter = null; activeCharacterName = ""; frames = []; renderKeyframes(); return; }
+    if (!character || !actor) { if (actor) actor.hidden = true; activeCharacter = null; activeCharacterName = ""; frames = []; dialogue = []; renderKeyframes(); renderDialogue(); return; }
     activeCharacter = character;
     currentExpression = "neutral"; currentPose = "standing"; if (expressionPicker) expressionPicker.value = currentExpression; if (posePicker) posePicker.value = currentPose;
     drawActor(); actor.hidden = false;
     activeCharacterName = character.name || "character";
     actorX = 50; actorY = 57; actorSize = 100; if (actorScale) actorScale.value = "100";
     try { frames = JSON.parse(localStorage.getItem("xcoira.motion." + activeCharacterName.toLowerCase()) || "[]") as MotionKeyframe[]; } catch { frames = []; }
+    try { dialogue = normalizeDialogue(JSON.parse(localStorage.getItem("xcoira.dialogue." + activeCharacterName.toLowerCase()) || "[]")); } catch { dialogue = []; }
+    renderDialogue();
     if (!frames.length) frames = [{ time: 0, x: actorX, y: actorY, scale: actorSize, expression: currentExpression }];
     placeActor(); renderKeyframes(); setPlayhead(0);
     if (hint) hint.hidden = true;
@@ -195,6 +209,16 @@ export function createWorkspace(): HTMLElement {
     const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
     if (existing >= 0) frames[existing] = next; else frames.push(next);
     frames.sort((a,b) => a.time - b.time); persistMotion(); renderKeyframes();
+  });
+  workspace.querySelector<HTMLButtonElement>("#add-dialogue")?.addEventListener("click", () => {
+    const text = dialogueInput?.value.trim() || "";
+    if (!activeCharacter) { window.alert("Choose a saved character before adding dialogue."); return; }
+    if (!text) { dialogueInput?.focus(); return; }
+    const start = Math.min(9.99, playhead);
+    dialogue.push({ start, end: Math.min(DURATION, start + 2), text });
+    dialogue = normalizeDialogue(dialogue);
+    if (dialogueInput) dialogueInput.value = "";
+    persistMotion(); renderDialogue();
   });
   scrubber?.addEventListener("input", () => { stopPlayback(); setPlayhead(Number(scrubber.value)); });
   playButton?.addEventListener("click", () => {
