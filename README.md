@@ -50,3 +50,8 @@ The editor includes reusable built-in motion clips for idle movement, walking, r
 ### Character limb rig controls
 
 The scene character renderer now exposes eight independently adjustable pivots: left and right shoulders, elbows, hips, and knees. Each joint control can be adjusted in the inspector and stored in motion keyframes; playback interpolates the joint angles between keys. Upper and lower limb segments rotate around fixed pivots in a 2D cutout rig. It does not yet provide bone-weight deformation, inverse kinematics (IK), mesh warping, hand-pose controls, or a full model-sheet rig editor.
+
+
+### Prompt-to-production director
+
+The AI Director workspace accepts a natural-language animation brief and turns it into a five-beat storyboard with scene purpose, shot direction, action notes, visual prompts, durations, and a 16:9 production summary. Plans can be copied or exported as JSON. This is an offline prompt-planning prototype using local rules, not a connected generative AI model; it does not yet create original artwork, voices, soundtracks, or rendered video. Those capabilities require model serving and a dedicated rendering pipeline.
