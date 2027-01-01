@@ -41,6 +41,8 @@ export function createWorkspace(): HTMLElement {
   const playButton = workspace.querySelector<HTMLButtonElement>("#play-timeline");
   let actorX = 50, actorY = 57, actorSize = 100, draggingActor = false;
   let frames: MotionKeyframe[] = [];
+  let activeCharacterName = "";
+  const persistMotion = () => { if (!activeCharacterName) return; try { localStorage.setItem("xcoira.motion." + activeCharacterName.toLowerCase(), JSON.stringify(frames)); } catch { /* Keep editing even when storage is full. */ } };
   let playhead = 0, playing = false, animationId = 0, lastTick = 0;
   const hint = workspace.querySelector<HTMLElement>(".canvas-hint");
   const depthControl = workspace.querySelector<HTMLInputElement>("#camera-depth");
@@ -121,10 +123,12 @@ export function createWorkspace(): HTMLElement {
     try { library = JSON.parse(actorPicker.dataset.library || "[]") as SceneCharacter[]; } catch { library = []; }
     const character = library[Number(actorPicker.value)];
     stopPlayback();
-    if (!character || !actor) { if (actor) actor.hidden = true; frames = []; renderKeyframes(); return; }
+    if (!character || !actor) { if (actor) actor.hidden = true; activeCharacterName = ""; frames = []; renderKeyframes(); return; }
     actor.innerHTML = renderSceneCharacter(character); actor.hidden = false;
+    activeCharacterName = character.name || "character";
     actorX = 50; actorY = 57; actorSize = 100; if (actorScale) actorScale.value = "100";
-    frames = [{ time: 0, x: actorX, y: actorY, scale: actorSize }];
+    try { frames = JSON.parse(localStorage.getItem("xcoira.motion." + activeCharacterName.toLowerCase()) || "[]") as MotionKeyframe[]; } catch { frames = []; }
+    if (!frames.length) frames = [{ time: 0, x: actorX, y: actorY, scale: actorSize }];
     placeActor(); renderKeyframes(); setPlayhead(0);
     if (hint) hint.hidden = true;
   });
@@ -146,7 +150,7 @@ export function createWorkspace(): HTMLElement {
       const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
       const next = { time: playhead, x: actorX, y: actorY, scale: actorSize };
       if (existing >= 0) frames[existing] = next; else frames.push(next);
-      renderKeyframes();
+      persistMotion(); renderKeyframes();
     }
   };
   actor?.addEventListener("pointerup", finishDrag);
@@ -156,7 +160,7 @@ export function createWorkspace(): HTMLElement {
     const next = { time: playhead, x: actorX, y: actorY, scale: actorSize };
     const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
     if (existing >= 0) frames[existing] = next; else frames.push(next);
-    frames.sort((a,b) => a.time - b.time); renderKeyframes();
+    frames.sort((a,b) => a.time - b.time); persistMotion(); renderKeyframes();
   });
   scrubber?.addEventListener("input", () => { stopPlayback(); setPlayhead(Number(scrubber.value)); });
   playButton?.addEventListener("click", () => {
