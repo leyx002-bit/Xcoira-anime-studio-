@@ -45,3 +45,8 @@ The timeline now supports short dialogue cues for the selected character. Add a 
 ### Reusable animation library
 
 The editor includes reusable built-in motion clips for idle movement, walking, running, jumping, celebrating, and a battle-ready stance. Choose a clip and apply it at the timeline playhead for the selected character. Custom animations can be saved by name from a character's motion keyframes and reused with other saved characters in the same browser. Custom clips are stored locally in browser storage. These presets currently use the studio's illustrated body-pose variants and interpolated position, scale, and expression keyframes; full skeletal rigging and deformable joints are still future work.
+
+
+### Character limb rig controls
+
+The scene character renderer now exposes four independently adjustable limb pivots: left arm, right arm, left leg, and right leg. Each joint control can be adjusted in the inspector and stored in motion keyframes; playback interpolates the joint angles between keys. The rig is an early pivot-based 2D cutout system: it rotates illustrated limb groups around fixed joints. It does not yet provide bone-weight deformation, elbow/knee sub-joints, IK, mesh warping, or a full model-sheet rig editor.
