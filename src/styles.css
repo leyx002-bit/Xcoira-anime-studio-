@@ -10,3 +10,14 @@
 
 /* Draggable scene cast layer */
 .scene-actor{position:absolute;z-index:2;top:57%;left:50%;width:34%;height:70%;transform:translate(-50%,-50%);display:grid;place-items:end center;cursor:grab;touch-action:none;filter:drop-shadow(0 10px 12px #10182b55)}.scene-actor:active{cursor:grabbing}.scene-actor[hidden]{display:none}.scene-actor svg{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}.scene-actor:after{content:"DRAG TO POSITION";position:absolute;left:50%;bottom:2%;transform:translateX(-50%);padding:4px 7px;border-radius:4px;background:#10182bbd;color:#fff;font-size:7px;letter-spacing:1px;white-space:nowrap;opacity:0;transition:opacity .15s}.scene-actor:hover:after{opacity:1}#actor-scale{accent-color:#9b8aff}
+
+
+/* Functional character animation timeline */
+.timeline-scrub{display:flex;align-items:center;gap:9px;padding:9px 13px 4px;border-bottom:1px solid #202a40}
+.timeline-scrub input{flex:1;min-width:0;accent-color:#a995ff;cursor:pointer}
+.keyframe-add{white-space:nowrap;min-width:90px}
+#keyframe-track{overflow:visible}
+.motion-key{position:absolute;top:50%;width:10px;height:10px;padding:0;transform:translate(-50%,-50%) rotate(45deg);border:1px solid #fff;border-radius:2px;background:#b69cff;box-shadow:0 0 8px #a78bfa99;z-index:2}
+.motion-key:hover{background:#fff;transform:translate(-50%,-50%) rotate(45deg) scale(1.25)}
+.timeline-panel{min-height:190px}
+@media(max-width:680px){.timeline-scrub{padding:8px}.keyframe-add{min-width:82px;font-size:9px}.timeline-panel{min-height:190px}}
