@@ -1,4 +1,5 @@
 import { createWorkspace } from "./workspace";
+import { loadProject, saveProject } from "../core/project";
 
 const iconPaths: Record<string, string> = {
   studio: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M9 21V9"/>',
@@ -12,6 +13,7 @@ const icon = (name: string) => '<svg viewBox="0 0 24 24" aria-hidden="true" fill
 export function createStudioShell(): HTMLElement {
   const shell = document.createElement("main");
   shell.className = "studio-shell";
+  const project = loadProject();
   shell.innerHTML = `
     <aside class="sidebar">
       <a class="brand" href="#" aria-label="XCOIRA home"><span class="brand-mark">X</span><span>XCOIRA<small>ANIME STUDIO</small></span></a>
@@ -24,7 +26,7 @@ export function createStudioShell(): HTMLElement {
       <div class="sidebar-bottom"><button class="nav-item" data-view="settings">${icon("settings")}<span>Settings</span></button><div class="profile"><div class="avatar">X</div><div><strong>Creator workspace</strong><small>Local project</small></div></div></div>
     </aside>
     <section class="studio-main">
-      <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <strong>Untitled anime</strong></div><div class="top-actions"><span class="save-state">Workspace ready</span><button class="button button-quiet" id="save-project">Save project</button><button class="button button-primary" id="export-project">Export</button></div></header>
+      <header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <strong>${project.name}</strong></div><div class="top-actions"><span class="save-state">Workspace ready</span><button class="button button-quiet" id="save-project">Save project</button><button class="button button-primary" id="export-project">Export</button></div></header>
       <div class="page-heading"><div><div class="eyebrow">YOUR CREATIVE SPACE</div><h1>Studio editor</h1><p>Build your world, shape your characters, and bring every scene to life.</p></div><div class="heading-chip">${icon("spark")} 2D ANIMATION WORKSPACE</div></div>
       <div class="workspace-host"></div>
     </section>`;
@@ -44,8 +46,13 @@ export function createStudioShell(): HTMLElement {
     shell.querySelector<HTMLElement>(".workspace-host")!.hidden = button.dataset.view !== "editor";
   }));
   shell.querySelector<HTMLButtonElement>("#save-project")?.addEventListener("click", () => {
-    const state = shell.querySelector<HTMLElement>(".save-state");
-    if (state) state.textContent = "Save system coming next";
+    try {
+      saveProject(project);
+      const state = shell.querySelector<HTMLElement>(".save-state");
+      if (state) state.textContent = "Saved in this browser";
+    } catch {
+      window.alert("XCOIRA could not save to this browser. Check your browser storage settings.");
+    }
   });
   shell.querySelector<HTMLButtonElement>("#export-project")?.addEventListener("click", () => window.alert("Video export is planned for a later milestone. This foundation release does not export finished video yet."));
   return shell;
