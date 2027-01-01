@@ -4,6 +4,7 @@ export interface MotionKeyframe {
   y: number;
   scale: number;
   expression?: "neutral" | "happy" | "sad" | "angry" | "surprised" | "blink";
+  pose?: "standing" | "action" | "running" | "jumping";
 }
 
 export function sampleMotion(frames: MotionKeyframe[], time: number): MotionKeyframe | null {
@@ -22,6 +23,7 @@ export function sampleMotion(frames: MotionKeyframe[], time: number): MotionKeyf
     x: from.x + (to.x - from.x) * ease,
     y: from.y + (to.y - from.y) * ease,
     scale: from.scale + (to.scale - from.scale) * ease,
-    expression: amount < 0.5 ? from.expression : to.expression
+    expression: amount < 0.5 ? from.expression : to.expression,
+    pose: amount < 0.5 ? from.pose : to.pose
   };
 }
