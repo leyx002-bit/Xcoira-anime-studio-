@@ -25,3 +25,8 @@ The editor now includes a 10-second, 24 FPS character motion timeline with dragg
 ### Body-pose animation
 
 Character motion keyframes now include four editable body poses: standing, action stance, running and jumping. Pose changes are stored with position, scale and facial-expression keyframes and switch at the midpoint between pose keys during playback. These are illustrated pose variants, not skeletal deformation or frame-by-frame hand-drawn animation.
+
+
+### Dialogue mouth pose
+
+A selectable talking mouth pose is available in the facial-expression controls and can be stored in motion keyframes. It provides a simple open-mouth dialogue pose; timed phoneme lip-sync and audio-driven mouth animation are not implemented yet.
