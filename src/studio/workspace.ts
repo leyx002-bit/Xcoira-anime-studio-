@@ -165,7 +165,7 @@ export function createWorkspace(): HTMLElement {
     try { frames = JSON.parse(localStorage.getItem("xcoira.motion." + activeCharacterName.toLowerCase()) || "[]") as MotionKeyframe[]; } catch { frames = []; }
     try { dialogue = normalizeDialogue(JSON.parse(localStorage.getItem("xcoira.dialogue." + activeCharacterName.toLowerCase()) || "[]")); } catch { dialogue = []; }
     renderDialogue();
-    if (!frames.length) frames = [{ time: 0, x: actorX, y: actorY, scale: actorSize, expression: currentExpression }];
+    if (!frames.length) frames = [{ time: 0, x: actorX, y: actorY, scale: actorSize, expression: currentExpression, pose: currentPose, rig: { ...currentRig } }];
     placeActor(); renderKeyframes(); setPlayhead(0);
     if (hint) hint.hidden = true;
   });
@@ -222,7 +222,7 @@ export function createWorkspace(): HTMLElement {
     draggingActor = false;
     if (frames.length) {
       const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
-      const next = { time: playhead, x: actorX, y: actorY, scale: actorSize, expression: currentExpression, pose: currentPose };
+      const next: MotionKeyframe = { time: playhead, x: actorX, y: actorY, scale: actorSize, expression: currentExpression, pose: currentPose, rig: { ...currentRig } };
       if (existing >= 0) frames[existing] = next; else frames.push(next);
       persistMotion(); renderKeyframes();
     }
@@ -231,7 +231,7 @@ export function createWorkspace(): HTMLElement {
   actor?.addEventListener("pointercancel", finishDrag);
   workspace.querySelector<HTMLButtonElement>("#add-keyframe")?.addEventListener("click", () => {
     if (!actor || actor.hidden) { window.alert("Choose a saved character before adding motion keyframes."); return; }
-    const next = { time: playhead, x: actorX, y: actorY, scale: actorSize, expression: currentExpression, pose: currentPose };
+    const next: MotionKeyframe = { time: playhead, x: actorX, y: actorY, scale: actorSize, expression: currentExpression, pose: currentPose, rig: { ...currentRig } };
     const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
     if (existing >= 0) frames[existing] = next; else frames.push(next);
     frames.sort((a,b) => a.time - b.time); persistMotion(); renderKeyframes();
@@ -275,7 +275,8 @@ export function createWorkspace(): HTMLElement {
       y: Math.max(12, Math.min(92, baseY + frame.y - first.y)),
       scale: Math.max(50, Math.min(150, baseScale * frame.scale / (first.scale || 100))),
       expression: frame.expression || "neutral",
-      pose: frame.pose || "standing"
+      pose: frame.pose || "standing",
+      rig: { ...currentRig, ...(frame.rig || {}) }
     }));
     frames = [...retained, ...inserted].sort((a, b) => a.time - b.time);
     persistMotion(); renderKeyframes(); setPlayhead(start);
