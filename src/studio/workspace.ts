@@ -1,5 +1,8 @@
 import { renderBackground, type BackgroundPreset } from "../scene/background";
 import { renderSceneCharacter, type SceneCharacter } from "../scene/actor";
+import { sampleMotion, type MotionKeyframe } from "../animation/motion";
+
+const DURATION = 10;
 
 export function createWorkspace(): HTMLElement {
   const workspace = document.createElement("section");
@@ -15,13 +18,14 @@ export function createWorkspace(): HTMLElement {
       <div class="section-rule"></div><div class="inspector-heading">Quick start</div>
       <button class="quick-action" data-action="character"><span>＋</span><div><strong>Add character</strong><small>Create an anime character</small></div></button>
       <button class="quick-action" data-action="background"><span>▧</span><div><strong>Background depth</strong><small>Choose a layered environment</small></div></button>
-      <button class="quick-action" data-action="timeline"><span>◷</span><div><strong>Open timeline</strong><small>Prepare animation tracks</small></div></button>
-      <div class="coming-note">Layered illustrated environments with depth, atmospheric lighting and perspective. Camera movement and animated parallax are next.</div>
+      <div class="coming-note">Set character poses at different moments, then play the scene to preview smooth movement between keyframes.</div>
     </div></aside>
-    <section class="timeline-panel"><div class="timeline-header"><div class="panel-title">TIMELINE <span class="timeline-muted">· 24 FPS</span></div><div class="timeline-controls"><button class="tool-button" id="play-timeline" aria-label="Play timeline">▶</button><span>00:00 / 00:10</span></div></div>
-      <div class="track-label">SCENE TRACKS</div><div class="track-ruler"><span>0s</span><span>2s</span><span>4s</span><span>6s</span><span>8s</span><span>10s</span></div>
+    <section class="timeline-panel"><div class="timeline-header"><div class="panel-title">ANIMATION TIMELINE <span class="timeline-muted">· 24 FPS</span></div><div class="timeline-controls"><button class="tool-button" id="play-timeline" aria-label="Play timeline">▶</button><span id="timeline-time">00:00.00 / 00:10.00</span></div></div>
+      <div class="timeline-scrub"><input id="timeline-scrubber" type="range" min="0" max="10" step="0.01" value="0" aria-label="Timeline playhead"><button class="tool-button keyframe-add" id="add-keyframe">＋ Keyframe</button></div>
+      <div class="track-label">SCENE TRACKS · CHARACTER MOTION</div><div class="track-ruler"><span>0s</span><span>2s</span><span>4s</span><span>6s</span><span>8s</span><span>10s</span></div>
       <div class="track-row"><span class="track-name">Background</span><div class="track-empty"><span class="track-placeholder">Environment layer</span></div></div>
-      <div class="track-row"><span class="track-name">Characters</span><div class="track-empty"></div></div><div class="track-row"><span class="track-name">Camera</span><div class="track-empty"></div></div>
+      <div class="track-row"><span class="track-name">Character</span><div class="track-empty" id="keyframe-track"><span class="track-placeholder">Select a character to animate</span></div></div>
+      <div class="track-row"><span class="track-name">Camera</span><div class="track-empty"></div></div>
     </section>`;
   let zoom = 100;
   const zoomValue = workspace.querySelector<HTMLElement>(".zoom-value");
@@ -31,11 +35,58 @@ export function createWorkspace(): HTMLElement {
   const actor = workspace.querySelector<HTMLElement>(".scene-actor");
   const actorPicker = workspace.querySelector<HTMLSelectElement>("#scene-character");
   const actorScale = workspace.querySelector<HTMLInputElement>("#actor-scale");
-  let actorX = 50; let actorY = 57; let draggingActor = false;
+  const scrubber = workspace.querySelector<HTMLInputElement>("#timeline-scrubber");
+  const timeLabel = workspace.querySelector<HTMLElement>("#timeline-time");
+  const keyframeTrack = workspace.querySelector<HTMLElement>("#keyframe-track");
+  const playButton = workspace.querySelector<HTMLButtonElement>("#play-timeline");
+  let actorX = 50, actorY = 57, actorSize = 100, draggingActor = false;
+  let frames: MotionKeyframe[] = [];
+  let playhead = 0, playing = false, animationId = 0, lastTick = 0;
   const hint = workspace.querySelector<HTMLElement>(".canvas-hint");
   const depthControl = workspace.querySelector<HTMLInputElement>("#camera-depth");
-  let cameraX = 0;
-  let cameraY = 0;
+  let cameraX = 0, cameraY = 0;
+  const formatTime = (seconds: number) => "00:" + seconds.toFixed(2).padStart(5, "0");
+  const placeActor = () => {
+    if (!actor) return;
+    actor.style.left = actorX + "%"; actor.style.top = actorY + "%";
+    actorSize = Number(actorScale?.value || actorSize);
+    actor.style.width = (actorSize * .34) + "%";
+  };
+  const renderKeyframes = () => {
+    if (!keyframeTrack) return;
+    keyframeTrack.querySelectorAll(".motion-key").forEach(node => node.remove());
+    keyframeTrack.querySelector(".track-placeholder")?.remove();
+    frames.forEach((frame, index) => {
+      const marker = document.createElement("button");
+      marker.className = "motion-key"; marker.type = "button";
+      marker.style.left = (frame.time / DURATION * 100) + "%";
+      marker.title = "Keyframe at " + frame.time.toFixed(2) + " seconds";
+      marker.setAttribute("aria-label", "Go to keyframe " + (index + 1));
+      marker.addEventListener("click", () => setPlayhead(frame.time, true));
+      keyframeTrack.append(marker);
+    });
+    if (!frames.length) keyframeTrack.innerHTML = '<span class="track-placeholder">Add a keyframe to begin character motion</span>';
+  };
+  const setPlayhead = (time: number, apply = true) => {
+    playhead = Math.max(0, Math.min(DURATION, time));
+    if (scrubber) scrubber.value = String(playhead);
+    if (timeLabel) timeLabel.textContent = formatTime(playhead) + " / 00:10.00";
+    if (apply && actor && !actor.hidden) {
+      const pose = sampleMotion(frames, playhead);
+      if (pose) { actorX = pose.x; actorY = pose.y; actorSize = pose.scale; if (actorScale) actorScale.value = String(Math.round(actorSize)); placeActor(); }
+    }
+  };
+  const stopPlayback = () => {
+    playing = false; cancelAnimationFrame(animationId);
+    if (playButton) { playButton.textContent = "▶"; playButton.setAttribute("aria-label", "Play timeline"); }
+  };
+  const tick = (now: number) => {
+    if (!playing) return;
+    if (lastTick) setPlayhead(playhead + (now - lastTick) / 1000, true);
+    lastTick = now;
+    if (playhead >= DURATION) { stopPlayback(); return; }
+    animationId = requestAnimationFrame(tick);
+  };
   const applyCamera = () => {
     const strength = Number(depthControl?.value ?? 55) / 100;
     if (!sceneBackground) return;
@@ -47,12 +98,13 @@ export function createWorkspace(): HTMLElement {
     sceneBackground.style.setProperty("--near-y", `${cameraY * strength * 1.15}px`);
   };
   canvas?.addEventListener("pointermove", event => {
+    if (draggingActor) return;
     const rect = canvas.getBoundingClientRect();
     cameraX = ((event.clientX - rect.left) / rect.width - .5) * -30;
     cameraY = ((event.clientY - rect.top) / rect.height - .5) * -18;
     applyCamera();
   });
-  canvas?.addEventListener("pointerleave", () => { cameraX = 0; cameraY = 0; applyCamera(); });
+  canvas?.addEventListener("pointerleave", () => { if (!draggingActor) { cameraX = 0; cameraY = 0; applyCamera(); } });
   depthControl?.addEventListener("input", applyCamera);
   workspace.querySelector<HTMLButtonElement>("#camera-reset")?.addEventListener("click", () => {
     cameraX = 0; cameraY = 0; if (depthControl) depthControl.value = "55"; applyCamera();
@@ -64,21 +116,56 @@ export function createWorkspace(): HTMLElement {
     actorPicker.innerHTML = '<option value="">Select from character library</option>' + library.map((item,index) => '<option value="' + index + '">' + String(item.name || "Unnamed character").replace(/[&<>"]/g,"") + '</option>').join("");
     actorPicker.dataset.library = JSON.stringify(library);
   };
-  const placeActor = () => { if (!actor) return; actor.style.left = actorX + "%"; actor.style.top = actorY + "%"; actor.style.width = (Number(actorScale?.value || 100) * .34) + "%"; };
   actorPicker?.addEventListener("change", () => {
     let library: SceneCharacter[] = [];
     try { library = JSON.parse(actorPicker.dataset.library || "[]") as SceneCharacter[]; } catch { library = []; }
     const character = library[Number(actorPicker.value)];
-    if (!character || !actor) { if (actor) actor.hidden = true; return; }
-    actor.innerHTML = renderSceneCharacter(character); actor.hidden = false; actorX = 50; actorY = 57; placeActor();
+    stopPlayback();
+    if (!character || !actor) { if (actor) actor.hidden = true; frames = []; renderKeyframes(); return; }
+    actor.innerHTML = renderSceneCharacter(character); actor.hidden = false;
+    actorX = 50; actorY = 57; actorSize = 100; if (actorScale) actorScale.value = "100";
+    frames = [{ time: 0, x: actorX, y: actorY, scale: actorSize }];
+    placeActor(); renderKeyframes(); setPlayhead(0);
     if (hint) hint.hidden = true;
   });
-  actorScale?.addEventListener("input", placeActor);
+  window.addEventListener("xcoira-character-library-updated", loadCharacterLibrary);
+  actorScale?.addEventListener("input", () => { actorSize = Number(actorScale.value); placeActor(); });
   workspace.querySelector<HTMLButtonElement>("#actor-center")?.addEventListener("click", () => { actorX = 50; actorY = 57; placeActor(); });
-  actor?.addEventListener("pointerdown", event => { draggingActor = true; actor.setPointerCapture(event.pointerId); event.preventDefault(); });
-  actor?.addEventListener("pointermove", event => { if (!draggingActor || !canvas) return; const rect = canvas.getBoundingClientRect(); actorX = Math.max(5,Math.min(95,(event.clientX-rect.left)/rect.width*100)); actorY = Math.max(12,Math.min(92,(event.clientY-rect.top)/rect.height*100)); placeActor(); });
-  actor?.addEventListener("pointerup", () => { draggingActor = false; });
-  actor?.addEventListener("pointercancel", () => { draggingActor = false; });
+  actor?.addEventListener("pointerdown", event => { if (actor.hidden) return; draggingActor = true; actor.setPointerCapture(event.pointerId); event.preventDefault(); });
+  actor?.addEventListener("pointermove", event => {
+    if (!draggingActor || !canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    actorX = Math.max(5,Math.min(95,(event.clientX-rect.left)/rect.width*100));
+    actorY = Math.max(12,Math.min(92,(event.clientY-rect.top)/rect.height*100));
+    placeActor();
+  });
+  const finishDrag = () => {
+    if (!draggingActor) return;
+    draggingActor = false;
+    if (frames.length) {
+      const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
+      const next = { time: playhead, x: actorX, y: actorY, scale: actorSize };
+      if (existing >= 0) frames[existing] = next; else frames.push(next);
+      renderKeyframes();
+    }
+  };
+  actor?.addEventListener("pointerup", finishDrag);
+  actor?.addEventListener("pointercancel", finishDrag);
+  workspace.querySelector<HTMLButtonElement>("#add-keyframe")?.addEventListener("click", () => {
+    if (!actor || actor.hidden) { window.alert("Choose a saved character before adding motion keyframes."); return; }
+    const next = { time: playhead, x: actorX, y: actorY, scale: actorSize };
+    const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
+    if (existing >= 0) frames[existing] = next; else frames.push(next);
+    frames.sort((a,b) => a.time - b.time); renderKeyframes();
+  });
+  scrubber?.addEventListener("input", () => { stopPlayback(); setPlayhead(Number(scrubber.value)); });
+  playButton?.addEventListener("click", () => {
+    if (playing) { stopPlayback(); return; }
+    if (!actor || actor.hidden || !frames.length) { window.alert("Choose a saved character and add at least one keyframe first."); return; }
+    if (playhead >= DURATION) setPlayhead(0);
+    playing = true; lastTick = 0; playButton.textContent = "Ⅱ"; playButton.setAttribute("aria-label", "Pause timeline");
+    animationId = requestAnimationFrame(tick);
+  });
   loadCharacterLibrary();
   const applyBackground = (preset: BackgroundPreset) => {
     if (sceneBackground) sceneBackground.innerHTML = renderBackground(preset);
@@ -97,11 +184,6 @@ export function createWorkspace(): HTMLElement {
   workspace.querySelectorAll<HTMLButtonElement>("[data-action]").forEach(button => button.addEventListener("click", () => {
     if (button.dataset.action === "character") workspace.dispatchEvent(new CustomEvent("xcoira-open-characters", { bubbles: true }));
     else if (button.dataset.action === "background") picker?.focus();
-    else window.alert("Timeline tools are planned for a later XCOIRA milestone.");
   }));
-  workspace.querySelector<HTMLButtonElement>("#play-timeline")?.addEventListener("click", event => {
-    const button = event.currentTarget as HTMLButtonElement;
-    button.textContent = button.textContent === "▶" ? "Ⅱ" : "▶";
-  });
   return workspace;
 }
