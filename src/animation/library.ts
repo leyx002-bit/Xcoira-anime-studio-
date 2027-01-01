@@ -32,7 +32,7 @@ export const BUILT_IN_ANIMATIONS: AnimationClip[] = [
     { time: 3, x: 70, y: 57, scale: 100, pose: "action", expression: "angry" }
   ]},
   { id: "jump", name: "Jump", description: "A crouch, jump and landing sequence.", duration: 3, frames: [
-    { time: 0, x: 50, y: 60, scale: 100, pose: "action", expression: "focused" as MotionKeyframe["expression"] },
+    { time: 0, x: 50, y: 60, scale: 100, pose: "action", expression: "neutral" },
     { time: .7, x: 50, y: 48, scale: 103, pose: "jumping", expression: "surprised" },
     { time: 1.5, x: 50, y: 36, scale: 105, pose: "jumping", expression: "happy" },
     { time: 2.3, x: 50, y: 48, scale: 103, pose: "jumping", expression: "happy" },
