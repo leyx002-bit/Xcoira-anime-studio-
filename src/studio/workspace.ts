@@ -29,7 +29,10 @@ export function createWorkspace(): HTMLElement {
     if (zoomValue) zoomValue.textContent = zoom + "%";
     if (canvas) canvas.style.transform = "scale(" + zoom / 100 + ")";
   }));
-  workspace.querySelectorAll<HTMLButtonElement>("[data-action]").forEach(button => button.addEventListener("click", () => window.alert(button.dataset.action + " tools are planned for the next XCOIRA milestone.")));
+  workspace.querySelectorAll<HTMLButtonElement>("[data-action]").forEach(button => button.addEventListener("click", () => {
+    if (button.dataset.action === "character") workspace.dispatchEvent(new CustomEvent("xcoira-open-characters", { bubbles: true }));
+    else window.alert(button.dataset.action + " tools are planned for a later XCOIRA milestone.");
+  }));
   workspace.querySelector<HTMLButtonElement>("#play-timeline")?.addEventListener("click", event => {
     const button = event.currentTarget as HTMLButtonElement;
     button.textContent = button.textContent === "▶" ? "Ⅱ" : "▶";
