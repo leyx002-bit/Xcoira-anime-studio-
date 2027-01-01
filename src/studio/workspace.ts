@@ -1,4 +1,4 @@
-import { backgroundOptions, renderBackground, type BackgroundPreset } from "../scene/background";
+import { renderBackground, type BackgroundPreset } from "../scene/background";
 
 export function createWorkspace(): HTMLElement {
   const workspace = document.createElement("section");
@@ -10,7 +10,7 @@ export function createWorkspace(): HTMLElement {
       <div class="canvas-footer"><span><i></i> Scene workspace</span><span>2.5D environment · 16:9</span></div>
     </section>
     <aside class="inspector"><div class="inspector-tabs"><button class="selected">Scene</button><button>Layers</button></div><div class="inspector-content">
-      <div class="inspector-heading">Scene properties</div><label>Scene name<input value="Opening scene" aria-label="Scene name"></label><label>Environment<select id="background-preset" aria-label="Choose scene environment"><option value="kingdom">Magical kingdom</option><option value="house">House exterior</option><option value="school">School</option><option value="park">Park</option><option value="beach">Beach</option><option value="market">Market</option><option value="night">Night village</option><option value="inside">House interior</option><option value="classroom">Classroom</option></select></label>
+      <div class="inspector-heading">Scene properties</div><label>Scene name<input value="Opening scene" aria-label="Scene name"></label><label>Environment<select id="background-preset" aria-label="Choose scene environment"><option value="kingdom">Magical kingdom</option><option value="house">House exterior</option><option value="school">School</option><option value="park">Park</option><option value="beach">Beach</option><option value="market">Market</option><option value="night">Night village</option><option value="inside">House interior</option><option value="classroom">Classroom</option></select></label><div class="section-rule"></div><div class="inspector-heading">Camera depth</div><label>Parallax strength<input id="camera-depth" type="range" min="0" max="100" value="55" aria-label="Parallax strength"></label><button class="quick-action" id="camera-reset"><span>◎</span><div><strong>Reset camera</strong><small>Return to the centre view</small></div></button>
       <div class="section-rule"></div><div class="inspector-heading">Quick start</div>
       <button class="quick-action" data-action="character"><span>＋</span><div><strong>Add character</strong><small>Create an anime character</small></div></button>
       <button class="quick-action" data-action="background"><span>▧</span><div><strong>Background depth</strong><small>Choose a layered environment</small></div></button>
@@ -27,9 +27,36 @@ export function createWorkspace(): HTMLElement {
   const canvas = workspace.querySelector<HTMLElement>(".scene-canvas");
   const sceneBackground = workspace.querySelector<HTMLElement>(".scene-background");
   const picker = workspace.querySelector<HTMLSelectElement>("#background-preset");
+  const hint = workspace.querySelector<HTMLElement>(".canvas-hint");
+  const depthControl = workspace.querySelector<HTMLInputElement>("#camera-depth");
+  let cameraX = 0;
+  let cameraY = 0;
+  const applyCamera = () => {
+    const strength = Number(depthControl?.value ?? 55) / 100;
+    if (!sceneBackground) return;
+    sceneBackground.style.setProperty("--far-x", `${cameraX * strength * .2}px`);
+    sceneBackground.style.setProperty("--far-y", `${cameraY * strength * .2}px`);
+    sceneBackground.style.setProperty("--mid-x", `${cameraX * strength * .55}px`);
+    sceneBackground.style.setProperty("--mid-y", `${cameraY * strength * .55}px`);
+    sceneBackground.style.setProperty("--near-x", `${cameraX * strength * 1.15}px`);
+    sceneBackground.style.setProperty("--near-y", `${cameraY * strength * 1.15}px`);
+  };
+  canvas?.addEventListener("pointermove", event => {
+    const rect = canvas.getBoundingClientRect();
+    cameraX = ((event.clientX - rect.left) / rect.width - .5) * -30;
+    cameraY = ((event.clientY - rect.top) / rect.height - .5) * -18;
+    applyCamera();
+  });
+  canvas?.addEventListener("pointerleave", () => { cameraX = 0; cameraY = 0; applyCamera(); });
+  depthControl?.addEventListener("input", applyCamera);
+  workspace.querySelector<HTMLButtonElement>("#camera-reset")?.addEventListener("click", () => {
+    cameraX = 0; cameraY = 0; if (depthControl) depthControl.value = "55"; applyCamera();
+  });
   const applyBackground = (preset: BackgroundPreset) => {
     if (sceneBackground) sceneBackground.innerHTML = renderBackground(preset);
     if (canvas) canvas.setAttribute("aria-label", preset + " anime environment preview");
+    if (hint) hint.hidden = true;
+    applyCamera();
   };
   picker?.addEventListener("change", () => applyBackground(picker.value as BackgroundPreset));
   applyBackground("kingdom");
