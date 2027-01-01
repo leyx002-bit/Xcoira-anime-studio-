@@ -1,5 +1,5 @@
 import { renderBackground, type BackgroundPreset } from "../scene/background";
-import { renderSceneCharacter, type SceneCharacter } from "../scene/actor";
+import { renderSceneCharacter, type FacialExpression, type SceneCharacter } from "../scene/actor";
 import { sampleMotion, type MotionKeyframe } from "../animation/motion";
 
 const DURATION = 10;
@@ -14,7 +14,7 @@ export function createWorkspace(): HTMLElement {
       <div class="canvas-footer"><span><i></i> Scene workspace</span><span>2.5D environment · 16:9</span></div>
     </section>
     <aside class="inspector"><div class="inspector-tabs"><button class="selected">Scene</button><button>Layers</button></div><div class="inspector-content">
-      <div class="inspector-heading">Scene properties</div><label>Scene name<input value="Opening scene" aria-label="Scene name"></label><label>Environment<select id="background-preset" aria-label="Choose scene environment"><option value="kingdom">Magical kingdom</option><option value="house">House exterior</option><option value="school">School</option><option value="park">Park</option><option value="beach">Beach</option><option value="market">Market</option><option value="night">Night village</option><option value="inside">House interior</option><option value="classroom">Classroom</option></select></label><div class="section-rule"></div><div class="inspector-heading">Cast & placement</div><label>Saved character<select id="scene-character"><option value="">Select from character library</option></select></label><label>Character scale<input id="actor-scale" type="range" min="50" max="150" value="100" aria-label="Character scale"></label><button class="quick-action" id="actor-center"><span>◎</span><div><strong>Centre character</strong><small>Reset character placement</small></div></button><div class="section-rule"></div><div class="inspector-heading">Camera depth</div><label>Parallax strength<input id="camera-depth" type="range" min="0" max="100" value="55" aria-label="Parallax strength"></label><button class="quick-action" id="camera-reset"><span>◎</span><div><strong>Reset camera</strong><small>Return to the centre view</small></div></button>
+      <div class="inspector-heading">Scene properties</div><label>Scene name<input value="Opening scene" aria-label="Scene name"></label><label>Environment<select id="background-preset" aria-label="Choose scene environment"><option value="kingdom">Magical kingdom</option><option value="house">House exterior</option><option value="school">School</option><option value="park">Park</option><option value="beach">Beach</option><option value="market">Market</option><option value="night">Night village</option><option value="inside">House interior</option><option value="classroom">Classroom</option></select></label><div class="section-rule"></div><div class="inspector-heading">Cast & placement</div><label>Saved character<select id="scene-character"><option value="">Select from character library</option></select></label><label>Character scale<input id="actor-scale" type="range" min="50" max="150" value="100" aria-label="Character scale"></label><label>Facial expression<select id="actor-expression"><option value="neutral">Neutral</option><option value="happy">Happy</option><option value="sad">Sad</option><option value="angry">Angry</option><option value="surprised">Surprised</option><option value="blink">Blink</option></select></label><button class="quick-action" id="actor-center"><span>◎</span><div><strong>Centre character</strong><small>Reset character placement</small></div></button><div class="section-rule"></div><div class="inspector-heading">Camera depth</div><label>Parallax strength<input id="camera-depth" type="range" min="0" max="100" value="55" aria-label="Parallax strength"></label><button class="quick-action" id="camera-reset"><span>◎</span><div><strong>Reset camera</strong><small>Return to the centre view</small></div></button>
       <div class="section-rule"></div><div class="inspector-heading">Quick start</div>
       <button class="quick-action" data-action="character"><span>＋</span><div><strong>Add character</strong><small>Create an anime character</small></div></button>
       <button class="quick-action" data-action="background"><span>▧</span><div><strong>Background depth</strong><small>Choose a layered environment</small></div></button>
@@ -35,14 +35,18 @@ export function createWorkspace(): HTMLElement {
   const actor = workspace.querySelector<HTMLElement>(".scene-actor");
   const actorPicker = workspace.querySelector<HTMLSelectElement>("#scene-character");
   const actorScale = workspace.querySelector<HTMLInputElement>("#actor-scale");
+  const expressionPicker = workspace.querySelector<HTMLSelectElement>("#actor-expression");
   const scrubber = workspace.querySelector<HTMLInputElement>("#timeline-scrubber");
   const timeLabel = workspace.querySelector<HTMLElement>("#timeline-time");
   const keyframeTrack = workspace.querySelector<HTMLElement>("#keyframe-track");
   const playButton = workspace.querySelector<HTMLButtonElement>("#play-timeline");
   let actorX = 50, actorY = 57, actorSize = 100, draggingActor = false;
+  let activeCharacter: SceneCharacter | null = null;
+  let currentExpression: FacialExpression = "neutral";
   let frames: MotionKeyframe[] = [];
   let activeCharacterName = "";
   const persistMotion = () => { if (!activeCharacterName) return; try { localStorage.setItem("xcoira.motion." + activeCharacterName.toLowerCase(), JSON.stringify(frames)); } catch { /* Keep editing even when storage is full. */ } };
+  const drawActor = () => { if (actor && activeCharacter) actor.innerHTML = renderSceneCharacter(activeCharacter, currentExpression); };
   let playhead = 0, playing = false, animationId = 0, lastTick = 0;
   const hint = workspace.querySelector<HTMLElement>(".canvas-hint");
   const depthControl = workspace.querySelector<HTMLInputElement>("#camera-depth");
@@ -75,7 +79,7 @@ export function createWorkspace(): HTMLElement {
     if (timeLabel) timeLabel.textContent = formatTime(playhead) + " / 00:10.00";
     if (apply && actor && !actor.hidden) {
       const pose = sampleMotion(frames, playhead);
-      if (pose) { actorX = pose.x; actorY = pose.y; actorSize = pose.scale; if (actorScale) actorScale.value = String(Math.round(actorSize)); placeActor(); }
+      if (pose) { actorX = pose.x; actorY = pose.y; actorSize = pose.scale; currentExpression = pose.expression || "neutral"; if (expressionPicker) expressionPicker.value = currentExpression; drawActor(); if (actorScale) actorScale.value = String(Math.round(actorSize)); placeActor(); }
     }
   };
   const stopPlayback = () => {
@@ -123,17 +127,28 @@ export function createWorkspace(): HTMLElement {
     try { library = JSON.parse(actorPicker.dataset.library || "[]") as SceneCharacter[]; } catch { library = []; }
     const character = library[Number(actorPicker.value)];
     stopPlayback();
-    if (!character || !actor) { if (actor) actor.hidden = true; activeCharacterName = ""; frames = []; renderKeyframes(); return; }
-    actor.innerHTML = renderSceneCharacter(character); actor.hidden = false;
+    if (!character || !actor) { if (actor) actor.hidden = true; activeCharacter = null; activeCharacterName = ""; frames = []; renderKeyframes(); return; }
+    activeCharacter = character;
+    currentExpression = "neutral"; if (expressionPicker) expressionPicker.value = currentExpression;
+    drawActor(); actor.hidden = false;
     activeCharacterName = character.name || "character";
     actorX = 50; actorY = 57; actorSize = 100; if (actorScale) actorScale.value = "100";
     try { frames = JSON.parse(localStorage.getItem("xcoira.motion." + activeCharacterName.toLowerCase()) || "[]") as MotionKeyframe[]; } catch { frames = []; }
-    if (!frames.length) frames = [{ time: 0, x: actorX, y: actorY, scale: actorSize }];
+    if (!frames.length) frames = [{ time: 0, x: actorX, y: actorY, scale: actorSize, expression: currentExpression }];
     placeActor(); renderKeyframes(); setPlayhead(0);
     if (hint) hint.hidden = true;
   });
   window.addEventListener("xcoira-character-library-updated", loadCharacterLibrary);
   actorScale?.addEventListener("input", () => { actorSize = Number(actorScale.value); placeActor(); });
+  expressionPicker?.addEventListener("change", () => {
+    currentExpression = expressionPicker.value as FacialExpression;
+    drawActor();
+    if (!activeCharacter) return;
+    const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
+    const next: MotionKeyframe = { time: playhead, x: actorX, y: actorY, scale: actorSize, expression: currentExpression };
+    if (existing >= 0) frames[existing] = next; else frames.push(next);
+    frames.sort((a,b) => a.time - b.time); persistMotion(); renderKeyframes();
+  });
   workspace.querySelector<HTMLButtonElement>("#actor-center")?.addEventListener("click", () => { actorX = 50; actorY = 57; placeActor(); });
   actor?.addEventListener("pointerdown", event => { if (actor.hidden) return; draggingActor = true; actor.setPointerCapture(event.pointerId); event.preventDefault(); });
   actor?.addEventListener("pointermove", event => {
@@ -148,7 +163,7 @@ export function createWorkspace(): HTMLElement {
     draggingActor = false;
     if (frames.length) {
       const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
-      const next = { time: playhead, x: actorX, y: actorY, scale: actorSize };
+      const next = { time: playhead, x: actorX, y: actorY, scale: actorSize, expression: currentExpression };
       if (existing >= 0) frames[existing] = next; else frames.push(next);
       persistMotion(); renderKeyframes();
     }
@@ -157,7 +172,7 @@ export function createWorkspace(): HTMLElement {
   actor?.addEventListener("pointercancel", finishDrag);
   workspace.querySelector<HTMLButtonElement>("#add-keyframe")?.addEventListener("click", () => {
     if (!actor || actor.hidden) { window.alert("Choose a saved character before adding motion keyframes."); return; }
-    const next = { time: playhead, x: actorX, y: actorY, scale: actorSize };
+    const next = { time: playhead, x: actorX, y: actorY, scale: actorSize, expression: currentExpression };
     const existing = frames.findIndex(frame => Math.abs(frame.time - playhead) < .04);
     if (existing >= 0) frames[existing] = next; else frames.push(next);
     frames.sort((a,b) => a.time - b.time); persistMotion(); renderKeyframes();
