@@ -16,3 +16,7 @@ npm run dev
 Build with `npm run build`.
 
 The repository's existing MIT license is retained.
+
+### Animation progress
+
+The editor now includes a 10-second, 24 FPS character motion timeline with draggable stage placement, editable position/scale keyframes, smooth interpolation, playback and scrubbing. Keyframes are stored in browser-local storage per character. Facial expression choices (neutral, happy, sad, angry, surprised and blink) can also be set at the playhead and stored as expression keyframes. This is an early 2D motion-preview system, not yet a full skeletal rig, lip-sync, audio, or finished video renderer.
